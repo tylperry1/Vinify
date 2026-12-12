@@ -3,13 +3,17 @@
  * Fail when `docs/PLATFORM.md` drifts from the repository.
  *
  * Checks every referenced path, command, environment variable, route, admin
- * section and coverage state against the code. Read-only: no database, no
- * network. Run with `npm run brief:check`.
+ * section, coverage state, Prisma model, Prisma field and migration against the
+ * code. Read-only: no database, no network.
+ *
+ * Run locally with `npm run brief:check`. CI runs it on pull requests and on
+ * pushes to main (.github/workflows/brief-check.yml).
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const BRIEF = "docs/PLATFORM.md";
+const SCHEMA = "prisma/schema.prisma";
 const ROOT = process.cwd();
 const errors = [];
 const fail = (message) => errors.push(message);
@@ -56,7 +60,7 @@ function served(route) {
 }
 
 // 1. Repository paths written as `path/to/file`.
-const PATH_ROOTS = /^(src|prisma|scripts|tests|docs)\/|^(README\.md|ROADMAP\.md|package\.json|next\.config\.ts|\.env\.example)$/;
+const PATH_ROOTS = /^(src|prisma|scripts|tests|docs|\.github)\/|^(README\.md|ROADMAP\.md|package\.json|next\.config\.ts|\.env\.example)$/;
 const paths = new Set();
 for (const match of brief.matchAll(/`([^`\n]+)`/g)) {
   const token = match[1].trim();
@@ -121,10 +125,56 @@ else {
   for (const state of documented) if (!brief.includes(state)) fail(`brief does not name coverage state ${state}`);
 }
 
-// 7. The migration named in the brief must exist.
-for (const match of brief.matchAll(/`(prisma\/migrations\/[^`]+)`/g)) {
-  if (!exists(match[1].replace(/\/$/, ""))) fail(`migration directory does not exist: ${match[1]}`);
+// 7. Prisma models and enums named in section 7 must exist, and the list must be complete.
+const schema = exists(SCHEMA) ? read(SCHEMA) : "";
+if (!schema) fail(`missing ${SCHEMA}`);
+const models = new Map();
+const enums = new Map();
+for (const match of schema.matchAll(/^(model|enum) (\w+) \{([\s\S]*?)^\}/gm)) {
+  const [, kind, name, body] = match;
+  if (kind === "model") {
+    const fields = new Set(
+      [...body.matchAll(/^\s{2}(\w+)\s+\S/gm)].map((fieldMatch) => fieldMatch[1]).filter((field) => !field.startsWith("@@")),
+    );
+    models.set(name, fields);
+  } else {
+    enums.set(name, new Set([...body.matchAll(/^\s{2}([A-Z][A-Z0-9_]*)\s*$/gm)].map((value) => value[1])));
+  }
 }
+const schemaSection = brief.split(/^## 7\./m)[1]?.split(/^## 8\./m)[0] ?? "";
+const listStart = schemaSection.indexOf("defines these models:");
+if (listStart < 0) fail("section 7 has no list of the schema models and enums");
+else {
+  const afterStart = schemaSection.slice(listStart);
+  const enumAt = afterStart.indexOf("Enums:");
+  if (enumAt < 0) fail("section 7 lists models but no enums");
+  const modelPart = enumAt < 0 ? afterStart : afterStart.slice(0, enumAt);
+  const enumPart = enumAt < 0 ? "" : afterStart.slice(enumAt, afterStart.indexOf("\n\n", enumAt));
+  const listedModels = [...modelPart.matchAll(/`([A-Z]\w+)`/g)].map((match) => match[1]);
+  const listedEnums = [...enumPart.matchAll(/`([A-Z]\w+)`/g)].map((match) => match[1]);
+  if (listedModels.length === 0) fail("section 7 lists no models");
+  for (const name of listedModels) if (!models.has(name)) fail(`brief names a model that is not in ${SCHEMA}: ${name}`);
+  for (const name of listedEnums) if (!enums.has(name)) fail(`brief names an enum that is not in ${SCHEMA}: ${name}`);
+  for (const name of models.keys()) if (!listedModels.includes(name)) fail(`model ${name} exists but the brief does not list it`);
+  for (const name of enums.keys()) if (!listedEnums.includes(name)) fail(`enum ${name} exists but the brief does not list it`);
+}
+
+// 8. Every `Model.field` pair in the brief must exist in the schema.
+// File names such as `ROADMAP.md` look like a pair, so only known models count.
+for (const match of brief.matchAll(/`([A-Z]\w+)\.([a-zA-Z]\w*)`/g)) {
+  const [, model, field] = match;
+  if (!models.has(model)) continue; // a renamed or unknown model is caught by the list check
+  if (!models.get(model).has(field)) fail(`model ${model} has no field ${field}`);
+}
+
+// 9. Every migration folder named in the brief must exist, and each must be listed.
+const migrationRoot = "prisma/migrations";
+const migrations = exists(migrationRoot)
+  ? readdirSync(join(ROOT, migrationRoot)).filter((name) => /^\d{12}_/.test(name))
+  : [];
+const namedMigrations = [...new Set([...brief.matchAll(/`prisma\/migrations\/(\d{12}_[a-z0-9_]+)`/g)].map((match) => match[1]))];
+for (const name of namedMigrations) if (!migrations.includes(name)) fail(`migration does not exist: ${name}`);
+for (const name of migrations) if (!namedMigrations.includes(name)) fail(`migration ${name} exists but the brief does not name it`);
 
 if (errors.length) {
   console.error(`✖ ${BRIEF} has drifted from the repository:\n`);
@@ -133,5 +183,7 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `✔ ${BRIEF} matches the repository — ${paths.size} paths, ${envNames.length} env names, ${documentedRoutes.length} routes, ${navHrefs.length} admin links, ${sections.size} admin sections.`,
+  `✔ ${BRIEF} matches the repository — ${paths.size} paths, ${envNames.length} env names, ${documentedRoutes.length} routes, ` +
+    `${navHrefs.length} admin links, ${sections.size} admin sections, ${models.size} models, ${enums.size} enums, ` +
+    `${migrations.length} migration${migrations.length === 1 ? "" : "s"}.`,
 );

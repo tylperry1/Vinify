@@ -1,0 +1,25 @@
+name: Brief drift check
+
+# Fails when docs/PLATFORM.md names a path, script, env var, route, admin
+# section, coverage state, Prisma model, field or migration that the repository
+# no longer has, or omits one that now exists.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  brief:
+    name: docs/PLATFORM.md matches the code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The script uses Node built-ins only, so no install step is needed.
+      - run: node scripts/check-platform-brief.mjs

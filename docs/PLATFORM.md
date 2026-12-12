@@ -145,6 +145,13 @@ List only sections that render real rows; no dead links.
 
 ## 7. Data model (the parts you must not get wrong)
 
+`prisma/schema.prisma` defines these models: `User`, `Account`, `Session`, `VerificationToken`,
+`Order`, `Subscription`, `CreditLedger`, `ReportRequest`, `Report`, `SupplierRequest`, `VinSearch`,
+`SavedVehicle`, `WebhookEvent`, `SupportTicket`, `AuditLog`, `ApiProvider`, `ApiUsage`, `RateLimit`.
+Enums: `Role`, `OrderStatus`, `ProductType`, `SubscriptionStatus`, `LedgerReason`,
+`ReportRequestStatus`. Keep both lists complete: `npm run brief:check` fails when this list and the
+schema disagree in either direction.
+
 - `User` with `Role`: `CUSTOMER`, `SUPPORT`, `ADMIN`, `SUPER_ADMIN`. `deletedAt` means suspended.
 - `CreditLedger` is **append-only**. Balance is always `SUM(delta)`. Never add a balance column.
   - `RESERVE` = −1, `RELEASE` = +1, `CONSUME` = 0 (it only closes the reservation).
@@ -230,7 +237,12 @@ Evidence keys used by the roadmap: **T** = `npm test`, **B** = `npm run build`, 
 flows at 1280px and 375px. Do not move a roadmap item to `VERIFIED` without one of these.
 
 `npm run brief:check` fails when this brief names a path, script, environment variable, route,
-admin section or coverage state that no longer exists. Run it after a structural change.
+admin section, coverage state, Prisma model, Prisma field or migration that no longer exists. It
+also fails when a model, enum or migration exists but the brief does not list it. Run it after a
+structural change. CI runs it on every pull request and every push to `main`
+(`.github/workflows/brief-check.yml`), so a change that leaves the brief stale shows a red check.
+Mark that job as a required status check in the GitHub branch protection for `main` to block the
+merge itself.
 
 A local database is only needed for the admin console, accounts and commerce paths. Public pages
 and `/decode` must still work with no database at all — check that if you touch them.
