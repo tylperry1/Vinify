@@ -240,9 +240,10 @@ flows at 1280px and 375px. Do not move a roadmap item to `VERIFIED` without one 
 admin section, coverage state, Prisma model, Prisma field or migration that no longer exists. It
 also fails when a model, enum or migration exists but the brief does not list it. Run it after a
 structural change. CI runs it on every pull request and every push to `main`
-(`.github/workflows/brief-check.yml`), so a change that leaves the brief stale shows a red check.
-Mark that job as a required status check in the GitHub branch protection for `main` to block the
-merge itself.
+(`.github/workflows/brief-check.yml`). Branch protection on `main` requires that check, with the
+context `docs/PLATFORM.md matches the code`, so a stale brief blocks the merge. Do not rename the
+job in the workflow without also updating the required check. Protection does not cover direct
+pushes; enable "Require a pull request before merging" too if every change must pass the check.
 
 A local database is only needed for the admin console, accounts and commerce paths. Public pages
 and `/decode` must still work with no database at all — check that if you touch them.
