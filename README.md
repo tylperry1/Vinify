@@ -3,7 +3,7 @@
 Vehicle History. Made Simple. — VIN decoding and vehicle history reports.
 
 > Pre-launch. The NHTSA VIN decoder is free. Paid history sales require a licensed supplier and verified billing.
-> See the [admin runbook](./docs/ADMIN_PLATFORM.md), [roadmap](./ROADMAP.md), and [supplier research](./docs/RESEARCH.md).
+> Start with the [platform brief](./docs/PLATFORM.md) for agents and developers, then the [admin runbook](./docs/ADMIN_PLATFORM.md), [roadmap](./ROADMAP.md), and [supplier research](./docs/RESEARCH.md).
 
 ## Stack
 

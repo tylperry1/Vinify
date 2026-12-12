@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "brief:check": "node scripts/check-platform-brief.mjs",
     "db:validate": "prisma validate",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
